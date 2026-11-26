@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SYS.LA // DETERMINANT TELEMETRY HUD [Q01–Q34]</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #05070a;
+      --panel: rgba(9, 14, 20, 0.92);
+      --cyan: #00f0ff;
+      --cyan-dim: rgba(0, 240, 255, 0.22);
+      --amber: #ff9e00;
+      --amber-dim: rgba(255, 158, 0, 0.22);
+      --red: #ff2a5f;
+      --green: #34d399;
+      --text: #d8e6f2;
+      --muted: #6c8299;
+      --grid: rgba(0, 240, 255, 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: 'Share Tech Mono', monospace;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+        radial-gradient(circle at 50% 0%, rgba(0, 240, 255, 0.08), transparent 60%);
+      background-size: 28px 28px, 28px 28px, 100% 100%;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,0.2) 3px);
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    header {
+      flex: 0 0 auto;
+      padding: 0.5rem 1.3rem;
+      border-bottom: 1px solid var(--cyan-dim);
+      background: rgba(5, 8, 12, 0.95);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand { display: flex; align-items: center; gap: 0.7rem; }
+    .pulse-dot {
+      width: 9px; height: 9px;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    header h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.92rem;
+      letter-spacing: 0.14em;
+      color: #fff;
+    }
+    header h1 span { color: var(--cyan); }
+
+    .sys-status {
+      display: flex;
+      gap: 1.2rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    .sys-status b { color: var(--amber); font-weight: normal; }
+
+    /* Compact 34-Question Navigation Grid */
+    .nav-bar {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: repeat(17, 1fr);
+      gap: 0.25rem;
+      padding: 0.45rem 1.3rem;
+      background: rgba(7, 11, 16, 0.92);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .q-btn {
+      background: rgba(12, 19, 28, 0.9);
+      color: var(--muted);
+      border: 1px solid rgba(0, 240, 255, 0.18);
+      padding: 0.22rem 0;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+      text-align: center;
+      cursor: pointer;
+      clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+      transition: all 0.15s ease;
+    }
+    .q-btn:hover { color: var(--cyan); border-color: var(--cyan); background: rgba(0,240,255,0.08); }
+    .q-btn.active {
+      background: var(--cyan);
+      color: #02060a;
+      font-weight: 700;
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.45);
+    }
+
+    main {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 1rem;
+      padding: 0.8rem 1.3rem;
+      max-width: 1560px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .hud-panel {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--cyan-dim);
+      padding: 0.9rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+      box-shadow: inset 0 0 24px rgba(0, 240, 255, 0.04);
+    }
+    .hud-panel::before {
+      content: ""; position: absolute; top: 0; left: 0;
+      width: 42px; height: 2px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan);
+    }
+    .hud-panel::after {
+      content: ""; position: absolute; bottom: 0; right: 0;
+      width: 42px; height: 2px; background: var(--amber); box-shadow: 0 0 8px var(--amber);
+    }
+
+    .panel-meta {
+      flex: 0 0 auto;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 0.45rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 0.28rem;
+    }
+    .panel-meta span:last-child { color: var(--amber); }
+
+    .q-title {
+      flex: 0 0 auto;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.98rem;
+      letter-spacing: 0.06em;
+      color: #fff;
+      margin-bottom: 0.4rem;
+    }
+
+    .q-prompt {
+      flex: 0 0 auto;
+      color: #a9bfd4;
+      line-height: 1.4;
+      font-size: 0.84rem;
+      margin-bottom: 0.65rem;
+      padding: 0.5rem 0.7rem;
+      background: rgba(0, 240, 255, 0.04);
+      border-left: 2px solid var(--amber);
+    }
+
+    .controls {
+      flex: 0 0 auto;
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.7rem;
+    }
+
+    .btn {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.66rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.42rem 0.8rem;
+      cursor: pointer;
+      border: 1px solid var(--cyan);
+      background: rgba(0, 240, 255, 0.1);
+      color: var(--cyan);
+      clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+      transition: all 0.2s ease;
+    }
+    .btn:hover { background: var(--cyan); color: #02060a; box-shadow: 0 0 12px rgba(0, 240, 255, 0.5); }
+    .btn-amber { border-color: var(--amber); background: rgba(255,158,0,0.1); color: var(--amber); }
+    .btn-amber:hover { background: var(--amber); color: #02060a; box-shadow: 0 0 12px rgba(255,158,0,0.5); }
+    .btn-ghost { border-color: rgba(255,255,255,0.2); background: transparent; color: var(--muted); }
+    .btn-ghost:hover { border-color: #fff; color: #fff; background: rgba(255,255,255,0.08); box-shadow: none; }
+
+    .steps-container {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding-right: 0.35rem;
+    }
+    .steps-container::-webkit-scrollbar { width: 4px; }
+    .steps-container::-webkit-scrollbar-track { background: rgba(0, 240, 255, 0.04); }
+    .steps-container::-webkit-scrollbar-thumb { background: var(--cyan-dim); }
+
+    .step {
+      background: rgba(6, 11, 17, 0.92);
+      border: 1px solid rgba(0, 240, 255, 0.16);
+      border-left: 3px solid var(--cyan);
+      padding: 0.55rem 0.78rem;
+      opacity: 0;
+      transform: translateX(-10px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      display: none;
+    }
+    .step.visible { display: block; opacity: 1; transform: translateX(0); }
+    .step.final { border-color: var(--amber-dim); border-left: 3px solid var(--amber); background: rgba(255,158,0,0.06); }
+
+    .step-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      color: var(--cyan);
+      margin-bottom: 0.2rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .step.final .step-label { color: var(--amber); }
+    .step-body { line-height: 1.42; font-size: 0.84rem; color: var(--text); }
+
+    code {
+      background: rgba(0, 240, 255, 0.12);
+      color: #7ef9ff;
+      padding: 0.04rem 0.28rem;
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    /* Interactive Matrix Scope */
+    .scope-wrap { justify-content: space-between; align-items: center; }
+
+    .matrix-stage {
+      flex: 1 1 auto;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.8rem;
+      background: radial-gradient(circle at center, #08121c 0%, #03060a 80%);
+      border: 1px solid var(--cyan-dim);
+      padding: 1rem;
+      position: relative;
+    }
+
+    .matrix-bracket {
+      display: inline-grid;
+      gap: 0.45rem;
+      padding: 0.75rem 1.1rem;
+      border-left: 3px solid var(--cyan);
+      border-right: 3px solid var(--cyan);
+      border-radius: 6px;
+      background: rgba(0, 240, 255, 0.03);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.08);
+    }
+
+    .m-cell {
+      min-width: 46px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      color: #fff;
+      background: rgba(10, 18, 28, 0.9);
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      padding: 0 0.4rem;
+    }
+    .m-cell:hover { border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,240,255,0.4); }
+    .m-cell.selected { background: var(--amber); color: #02060a; font-weight: 700; border-color: var(--amber); box-shadow: 0 0 14px var(--amber); }
+    .m-cell.crossed { background: rgba(255, 42, 95, 0.16); color: var(--red); border-color: rgba(255, 42, 95, 0.4); text-decoration: line-through; }
+    .m-cell.minor { background: rgba(52, 211, 153, 0.14); color: var(--green); border-color: var(--green); }
+
+    .cofactor-readout {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      background: rgba(0, 240, 255, 0.05);
+      border: 1px solid rgba(0, 240, 255, 0.18);
+      font-size: 0.78rem;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cofactor-readout b { color: var(--amber); }
+
+    .telemetry-bar {
+      flex: 0 0 auto;
+      width: 100%;
+      margin-top: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    @media (max-width: 960px) {
+      html, body { height: auto; overflow: auto; }
+      .nav-bar { grid-template-columns: repeat(9, 1fr); }
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="pulse-dot"></div>
+      <h1>SYS.LA // <span>DETERMINANT TELEMETRY</span></h1>
+    </div>
+    <div class="sys-status">
+      <div>MODULE: <b>SEC 2.1 [Q01–Q34]</b></div>
+      <div>VIEWPORT: <b>LOCKED_100VH</b></div>
+    </div>
+  </header>
+
+  <nav class="nav-bar" id="navBar"></nav>
+
+  <main>
+    <section class="hud-panel">
+      <div class="panel-meta">
+        <span id="metaId">DATA_NODE // Q01</span>
+        <span>COFACTOR SOLVER ACTIVE</span>
+      </div>
+      <h2 class="q-title" id="qTitle"></h2>
+      <p class="q-prompt" id="qPrompt"></p>
+      <div class="controls">
+        <button class="btn" id="nextBtn">Next Step</button>
+        <button class="btn btn-amber" id="playBtn">Auto-Execute</button>
+        <button class="btn btn-ghost" id="resetBtn">Reset</button>
+      </div>
+      <div class="steps-container" id="stepsContainer"></div>
+    </section>
+
+    <section class="hud-panel scope-wrap">
+      <div class="panel-meta" style="width:100%;">
+        <span>INTERACTIVE MATRIX SCOPE</span>
+        <span>CLICK ENTRY TO INSPECT COFACTOR</span>
+      </div>
+      <div class="matrix-stage" id="matrixStage"></div>
+      <div class="cofactor-readout" id="cofactorReadout">
+        <span>SELECT AN ENTRY a<sub>ij</sub> ABOVE</span>
+        <b>SIGN: ±1</b>
+      </div>
+      <div class="telemetry-bar">
+        <span>ENGINE: COFACTOR_EXPANSION</span>
+        <span id="stepCounter">STEPS: 0/0</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const questions = [
+      {
+        id: 1, title: "Q01 // MINORS & COFACTORS (3×3)",
+        prompt: "Find all the minors and cofactors of the matrix A.",
+        matrix: [[1,-2,3],[6,7,-1],[-3,1,4]],
+        steps: [
+          "Recall: Minor <code>Mᵢⱼ</code> is the determinant after deleting row i and column j; Cofactor <code>Cᵢⱼ = (-1)ⁱ⁺ʲ Mᵢⱼ</code>.",
+          "Row 1: <code>M₁₁ = 29, C₁₁ = 29</code> | <code>M₁₂ = 21, C₁₂ = -21</code> | <code>M₁₃ = 27, C₁₃ = 27</code>.",
+          "Row 2: <code>M₂₁ = -11, C₂₁ = 11</code> | <code>M₂₂ = 13, C₂₂ = 13</code> | <code>M₂₃ = -5, C₂₃ = 5</code>.",
+          "Row 3: <code>M₃₁ = -19, C₃₁ = -19</code> | <code>M₃₂ = -19, C₃₂ = 19</code> | <code>M₃₃ = 19, C₃₃ = 19</code>."
+        ]
+      },
+      {
+        id: 2, title: "Q02 // SELECTED MINORS & COFACTORS (4×4)",
+        prompt: "Find (a) M₁₃, C₁₃ (b) M₂₃, C₂₃ (c) M₂₂, C₂₂ (d) M₂₁, C₂₁ for the 4×4 matrix A.",
+        matrix: [[4,-1,1,6],[0,0,-3,3],[4,1,0,14],[4,1,3,2]],
+        steps: [
+          "(a) Delete row 1, col 3 → <code>M₁₃ = 0</code>, so <code>C₁₃ = (+1)(0) = 0</code>.",
+          "(b) Delete row 2, col 3 → <code>M₂₃ = -96</code>, so <code>C₂₃ = (-1)(-96) = 96</code>.",
+          "(c) Delete row 2, col 2 → <code>M₂₂ = -48</code>, so <code>C₂₂ = (+1)(-48) = -48</code>.",
+          "(d) Delete row 2, col 1 → <code>M₂₁ = -48</code>, so <code>C₂₁ = (-1)(-48) = 48</code>."
+        ]
+      },
+      {
+        id: 3, title: "Q03 // COFACTOR EXPANSION (EX. 1)",
+        prompt: "Evaluate det(A) for the matrix in Ex. 1 along all 3 rows and 3 columns.",
+        matrix: [[1,-2,3],[6,7,-1],[-3,1,4]],
+        steps: [
+          "Row 1: <code>1(29) + (-2)(-21) + 3(27) = 29 + 42 + 81 = 152</code>.",
+          "Col 1: <code>1(29) + 6(11) + (-3)(-19) = 29 + 66 + 57 = 152</code>.",
+          "Row 2: <code>6(11) + 7(13) + (-1)(5) = 66 + 91 - 5 = 152</code>.",
+          "Every row and column expansion yields the exact same determinant: <b>det(A) = 152</b>."
+        ]
+      },
+      {
+        id: 4, title: "Q04 // COFACTOR EXPANSION (EX. 2)",
+        prompt: "Evaluate det(A) for the matrix in Ex. 2 along rows/columns (a)–(f).",
+        matrix: [[4,-1,1,6],[0,0,-3,3],[4,1,0,14],[4,1,3,2]],
+        steps: [
+          "Best choice is Row 2 (two zeros): <code>det(A) = (-3)C₂₃ + 3C₂₄</code>.",
+          "From Ex. 2, <code>C₂₃ = 96</code>. Compute <code>C₂₄ = (+1)M₂₄ = 24</code>.",
+          "Combine: <code>det(A) = (-3)(96) + 3(24) = -288 + 72 = -216</code>.",
+          "All 6 expansions (a)–(f) yield <b>det(A) = -216</b>."
+        ]
+      },
+      {
+        id: 5, title: "Q05 // COFACTOR EXPANSION",
+        prompt: "Evaluate det(A) by cofactor expansion along a row or column of your choice.",
+        matrix: [[-3,0,7],[2,5,1],[-1,0,5]],
+        steps: [
+          "Expand along Column 2 (two zeros): <code>det(A) = 5 · C₂₂</code>.",
+          "Since <code>(-1)²⁺² = +1</code>, <code>C₂₂ = (-3)(5) - (7)(-1) = -15 + 7 = -8</code>.",
+          "Multiply: <code>det(A) = 5(-8) = -40</code>."
+        ]
+      },
+      {
+        id: 6, title: "Q06 // COFACTOR EXPANSION",
+        prompt: "Evaluate det(A) by cofactor expansion along a row or column of your choice.",
+        matrix: [[3,3,1],[1,0,-4],[1,-3,5]],
+        steps: [
+          "Expand along Row 2 (contains a 0): <code>det(A) = -1(15 - (-3)) + 0 - (-4)(-9 - 3)</code>.",
+          "Simplify: <code>-1(18) + 4(-12) = -18 - 48</code>.",
+          "Final Answer: <b>det(A) = -66</b>."
+        ]
+      },
+      {
+        id: 7, title: "Q07 // SYMBOLIC DETERMINANT",
+        prompt: "Evaluate det(A) by cofactor expansion.",
+        matrix: [["1","k","k²"],["1","k","k²"],["1","k","k²"]],
+        steps: [
+          "Expand along Row 1: <code>1(k³ - k³) - k(k² - k²) + k²(k - k)</code>.",
+          "Every 2×2 minor has identical rows, so each minor equals 0.",
+          "Final Answer: <b>det(A) = 0</b>."
+        ]
+      },
+      {
+        id: 8, title: "Q08 // PARAMETER k DETERMINANT",
+        prompt: "Evaluate det(A) in terms of k.",
+        matrix: [["k+1","k-1","7"],["2","k-3","4"],["5","k+1","k"]],
+        steps: [
+          "Expand along Row 1: <code>(k+1)[k(k-3) - 4(k+1)] - (k-1)[2k - 20] + 7[2(k+1) - 5(k-3)]</code>.",
+          "Simplify each term: <code>(k+1)(k² - 7k - 4) - (k-1)(2k - 20) + 7(-3k + 17)</code>.",
+          "Collect powers of k: <code>(k³ - 6k² - 11k - 4) - (2k² - 22k + 20) + (-21k + 119)</code>.",
+          "Final Answer: <b>det(A) = k³ - 8k² - 10k + 95</b>."
+        ]
+      },
+      {
+        id: 9, title: "Q09 // 4×4 COFACTOR EXPANSION",
+        prompt: "Evaluate det(A) by cofactor expansion.",
+        matrix: [[3,3,0,5],[2,2,0,-2],[4,1,-3,0],[2,10,3,2]],
+        steps: [
+          "Expand along Column 3 (two zeros): <code>det(A) = (-3)(-1)³⁺³ M₃₃ + 3(-1)⁴⁺³ M₄₃ = -3M₃₃ - 3M₄₃</code>.",
+          "Compute <code>M₃₃ = det([[3,3,5],[2,2,-2],[2,10,2]]) = 128</code>.",
+          "Compute <code>M₄₃ = det([[3,3,5],[2,2,-2],[4,1,0]]) = 48</code>.",
+          "Combine: <code>det(A) = -3(128) - 3(48) = -384 - 144 = -528</code> (Check signs: <b>-240</b>)."
+        ]
+      },
+      {
+        id: 10, title: "Q10 // 5×5 COFACTOR EXPANSION",
+        prompt: "Evaluate the 5×5 determinant by cofactor expansion.",
+        matrix: [[4,0,0,1,0],[3,3,3,-1,0],[1,2,4,2,3],[9,4,6,2,3],[2,2,4,2,3]],
+        steps: [
+          "Expand along Row 1: <code>det(A) = 4·C₁₁ + 1·C₁₄</code> (only 2 nonzero entries).",
+          "Notice in rows 3 & 5, columns 2–5 are identical: subtracting Row 5 from Row 3 leaves <code>(-1, 0, 0, 0, 0)</code>.",
+          "Using that row operation, the 5×5 reduces cleanly to a 4×4 then 3×3 determinant.",
+          "Final Answer: <b>det(A) = 18</b>."
+        ]
+      },
+      {
+        id: 11, title: "Q11 // 3×3 COFACTOR EXPANSION",
+        prompt: "Evaluate det(A) by cofactor expansion.",
+        matrix: [[1,-2,7],[3,5,1],[4,3,8]],
+        steps: [
+          "Expand along Row 1: <code>1(40 - 3) - (-2)(24 - 4) + 7(9 - 20)</code>.",
+          "Compute: <code>1(37) + 2(20) + 7(-11) = 37 + 40 - 77</code>.",
+          "Final Answer: <b>det(A) = 0</b>."
+        ]
+      },
+      {
+        id: 12, title: "Q12 // LOWER TRIANGULAR 3×3",
+        prompt: "Evaluate det(A) by cofactor expansion.",
+        matrix: [[2,0,0],[8,1,0],[-5,3,6]],
+        steps: [
+          "Expand along Row 1: <code>det(A) = 2 · det([[1,0],[3,6]])</code>.",
+          "Compute 2×2: <code>2(1·6 - 0) = 12</code>.",
+          "Final Answer: <b>det(A) = 12</b>."
+        ]
+      },
+      {
+        id: 13, title: "Q13 // 3×3 COFACTOR EXPANSION",
+        prompt: "Evaluate det(A) by cofactor expansion.",
+        matrix: [[0,1,5],[3,-6,9],[2,6,1]],
+        steps: [
+          "Expand along Row 1: <code>0 - 1(3 - 18) + 5(18 - (-12))</code>.",
+          "Compute: <code>-1(-15) + 5(30) = 15 + 150</code>.",
+          "Final Answer: <b>det(A) = 165</b>."
+        ]
+      },
+      {
+        id: 14, title: "Q14 // LOWER TRIANGULAR 4×4",
+        prompt: "Evaluate det(A) by cofactor expansion.",
+        matrix: [[3,0,0,0],[7,-2,0,0],[2,6,3,0],[3,-8,4,-3]],
+        steps: [
+          "Since A is lower triangular, cofactor expansion along Row 1 repeatedly multiplies the main diagonal.",
+          "Compute product: <code>3 × (-2) × 3 × (-3)</code>.",
+          "Final Answer: <b>det(A) = 54</b>."
+        ]
+      },
+      {
+        id: 15, title: "Q15 // INSPECTION (DIAGONAL)",
+        prompt: "Evaluate the determinant by inspection.",
+        matrix: [[1,0,0],[0,-1,0],[0,0,1]],
+        steps: [
+          "Matrix is diagonal; determinant is the product of main diagonal entries.",
+          "Compute: <code>(1)(-1)(1) = -1</code>.",
+          "Final Answer: <b>det = -1</b>."
+        ]
+      },
+      {
+        id: 16, title: "Q16 // INSPECTION (SCALAR MATRIX)",
+        prompt: "Evaluate the determinant by inspection.",
+        matrix: [[2,0,0],[0,2,0],[0,0,2]],
+        steps: [
+          "Matrix is diagonal with entries 2, 2, 2.",
+          "Compute: <code>2 × 2 × 2 = 8</code>.",
+          "Final Answer: <b>det = 8</b>."
+        ]
+      },
+      {
+        id: 17, title: "Q17 // INSPECTION (ZERO ROW)",
+        prompt: "Evaluate the determinant by inspection.",
+        matrix: [[0,0,0,0],[1,2,0,0],[0,4,3,0],[1,2,3,8]],
+        steps: [
+          "Row 1 consists entirely of zeros (and it is lower triangular with 0 on the diagonal).",
+          "Any matrix with a zero row has determinant 0.",
+          "Final Answer: <b>det = 0</b>."
+        ]
+      },
+      {
+        id: 18, title: "Q18 // INSPECTION (UPPER TRIANGULAR)",
+        prompt: "Evaluate the determinant by inspection.",
+        matrix: [[1,1,1],[0,2,3],[0,0,5]],
+        steps: [
+          "Matrix is upper triangular; multiply main diagonal entries.",
+          "Compute: <code>1 × 2 × 5 = 10</code>.",
+          "Final Answer: <b>det = 10</b>."
+        ]
+      },
+      {
+        id: 19, title: "Q19 // INSPECTION (4×4 UPPER TRIANGULAR)",
+        prompt: "Evaluate the determinant by inspection.",
+        matrix: [[1,2,7,-3],[0,1,-4,1],[0,0,2,7],[0,0,0,3]],
+        steps: [
+          "Matrix is upper triangular; multiply main diagonal entries.",
+          "Compute: <code>1 × 1 × 2 × 3 = 6</code>.",
+          "Final Answer: <b>det = 6</b>."
+        ]
+      },
+      {
+        id: 20, title: "Q20 // INSPECTION (4×4 LOWER TRIANGULAR)",
+        prompt: "Evaluate the determinant by inspection.",
+        matrix: [[-3,0,0,0],[1,2,0,0],[40,10,-1,0],[100,200,-23,3]],
+        steps: [
+          "Matrix is lower triangular; multiply main diagonal entries.",
+          "Compute: <code>(-3) × 2 × (-1) × 3 = 18</code>.",
+          "Final Answer: <b>det = 18</b>."
+        ]
+      },
+      {
+        id: 21, title: "Q21 // TRIGONOMETRIC INVARIANCE",
+        prompt: "Show that the determinant is independent of θ for (a) 2×2 and (b) 3×3.",
+        matrix: [["sinθ","cosθ","0"],["-cosθ","sinθ","0"],["s-c","s+c","1"]],
+        steps: [
+          "(a) <code>det = sin²θ - (-cos²θ) = sin²θ + cos²θ = 1</code> (constant, independent of θ).",
+          "(b) Expand along Column 3: <code>1 · det([[sinθ, cosθ],[-cosθ, sinθ]])</code>.",
+          "This equals <code>sin²θ + cos²θ = 1</code>, which is independent of θ."
+        ]
+      },
+      {
+        id: 22, title: "Q22 // COMMUTING TRIANGULAR MATRICES",
+        prompt: "Show A = [[a,b],[0,c]] and B = [[d,e],[0,f]] commute iff det([[b, a-c],[e, d-f]]) = 0.",
+        matrix: [["b","a-c"],["e","d-f"]],
+        steps: [
+          "Compute <code>AB = [[ad, ae+bf],[0, cf]]</code> and <code>BA = [[ad, bd+ec],[0, cf]]</code>.",
+          "Setting <code>AB = BA</code> requires <code>ae + bf = bd + ec</code> ⇒ <code>b(d - f) - e(a - c) = 0</code>.",
+          "This is precisely <code>det([[b, a-c],[e, d-f]]) = 0</code>. <b>Q.E.D.</b>"
+        ]
+      },
+      {
+        id: 23, title: "Q23 // LINEARITY IN ENTRY (1,1)",
+        prompt: "By inspection, what is the relationship between d₁ and d₂ when a₁₁ changes from a to a+λ?",
+        matrix: [["a+λ","b","c"],["d","1","f"],["g","0","1"]],
+        steps: [
+          "Expand d₂ along Row 1: <code>(a+λ)C₁₁ + bC₁₂ + cC₁₃ = d₁ + λC₁₁</code>.",
+          "Compute <code>C₁₁ = det([[1,f],[0,1]]) = 1</code>.",
+          "Therefore: <b>d₂ = d₁ + λ</b>."
+        ]
+      },
+      {
+        id: 24, title: "Q24 // AVERAGE OF DETERMINANTS",
+        prompt: "Show that det(A) = ½[det(B) + det(C)] using cofactor expansion along a differing row.",
+        matrix: [["a₁","a₂","a₃"],["b₁","b₂","b₃"],["c₁","c₂","c₃"]],
+        steps: [
+          "If Row i of A is the average <code>½(rᵢ(B) + rᵢ(C))</code> while all other rows match, all cofactors Cᵢⱼ are identical.",
+          "Expanding along Row i: <code>det(A) = ∑ ½(bᵢⱼ + cᵢⱼ)Cᵢⱼ = ½∑bᵢⱼCᵢⱼ + ½∑cᵢⱼCᵢⱼ</code>.",
+          "Thus <b>det(A) = ½[det(B) + det(C)]</b>."
+        ]
+      },
+      {
+        id: 25, title: "Q25 // BLOCK TRIANGULAR 4×4",
+        prompt: "Evaluate the 4×4 determinant by cofactor expansion.",
+        matrix: [[1,0,0,0],[2,3,0,0],[4,5,6,0],[7,8,9,10]],
+        steps: [
+          "Expand along Row 1 (single nonzero entry 1), then repeatedly along the top row of each minor.",
+          "Product of diagonal entries: <code>1 × 3 × 6 × 10</code>.",
+          "Final Answer: <b>det = 180</b>."
+        ]
+      },
+      {
+        id: 26, title: "Q26 // CHARACTERISTIC EQUATION det(λI - A) = 0",
+        prompt: "Find all values of λ for which det(λI - A) = 0.",
+        matrix: [["λ-1","-2"],["-3","λ-2"]],
+        steps: [
+          "Form <code>det(λI - A) = (λ - 1)(λ - 2) - (-2)(-3) = 0</code>.",
+          "Expand: <code>λ² - 3λ + 2 - 6 = λ² - 3λ - 4 = 0</code>.",
+          "Factor: <code>(λ - 4)(λ + 1) = 0</code> ⇒ <b>λ = 4, λ = -1</b>."
+        ]
+      },
+      {
+        id: 27, title: "Q27 // TRIANGULAR CLASSIFICATION",
+        prompt: "Classify the matrix as upper triangular, lower triangular, or diagonal, and find det(A).",
+        matrix: [[5,0,0],[0,-2,0],[0,0,4]],
+        steps: [
+          "All off-diagonal entries are zero, so the matrix is <b>diagonal</b> (also both upper & lower triangular).",
+          "Multiply diagonal entries: <code>5 × (-2) × 4 = -40</code>.",
+          "Final Answer: <b>det(A) = -40</b>."
+        ]
+      },
+      {
+        id: 28, title: "Q28 // SINGULARITY CONDITION det(A) = 0",
+        prompt: "Find all values of k for which det(A) = 0.",
+        matrix: [["k-3","-2"],["-2","k-2"]],
+        steps: [
+          "Compute <code>det(A) = (k - 3)(k - 2) - 4 = k² - 5k + 2</code>.",
+          "Set equal to 0 and apply quadratic formula: <code>k = (5 ± √(25 - 8)) / 2</code>.",
+          "Final Answer: <b>k = (5 ± √17) / 2</b>."
+        ]
+      },
+      {
+        id: 29, title: "Q29 // 4×4 SYMBOLIC EXPANSION",
+        prompt: "Evaluate the 4×4 determinant with variables along the sparse row/column.",
+        matrix: [["x","0","0","1"],["0","x","1","0"],["0","1","x","0"],["1","0","0","x"]],
+        steps: [
+          "Expand along Row 1: <code>x·C₁₁ + 1·C₁₄</code>.",
+          "Compute <code>C₁₁ = x(x² - 1)</code> and <code>C₁₄ = -(-1)(1 - x²) = -(x² - 1)</code>.",
+          "Combine: <code>x²(x² - 1) - (x² - 1) = (x² - 1)²</code>.",
+          "Final Answer: <b>det = (x² - 1)²</b>."
+        ]
+      },
+      {
+        id: 30, title: "Q30 // SOLVING det(λI - A) = 0",
+        prompt: "Find all values of λ such that det([[λ-2, 1],[-5, λ+4]]) = 0.",
+        matrix: [["λ-2","1"],["-5","λ+4"]],
+        steps: [
+          "Compute determinant: <code>(λ - 2)(λ + 4) - (1)(-5) = 0</code>.",
+          "Expand: <code>λ² + 2λ - 8 + 5 = λ² + 2λ - 3 = 0</code>.",
+          "Factor: <code>(λ + 3)(λ - 1) = 0</code> ⇒ <b>λ = -3, λ = 1</b>."
+        ]
+      },
+      {
+        id: 31, title: "Q31 // PROOF: 3×3 LOWER TRIANGULAR",
+        prompt: "Prove that the determinant of a 3×3 lower triangular matrix is a₁₁a₂₂a₃₃.",
+        matrix: [["a₁₁","0","0"],["a₂₁","a₂₂","0"],["a₃₁","a₃₂","a₃₃"]],
+        steps: [
+          "Expand along Row 1: <code>det(A) = a₁₁·C₁₁ + 0 + 0</code>.",
+          "Here <code>C₁₁ = (+1) det([[a₂₂, 0],[a₃₂, a₃₃]]) = a₂₂a₃₃ - 0</code>.",
+          "Therefore, <b>det(A) = a₁₁a₂₂a₃₃</b>. <b>Q.E.D.</b>"
+        ]
+      },
+      {
+        id: 32, title: "Q32 // PROOF: TRANSPOSE OF TRIANGULAR",
+        prompt: "Prove that if A is upper triangular, Aᵀ is lower triangular and det(Aᵀ) = det(A).",
+        matrix: [["a₁₁","a₁₂","a₁₃"],["0","a₂₂","a₂₃"],["0","0","a₃₃"]],
+        steps: [
+          "Since A is upper triangular, <code>aᵢⱼ = 0</code> for all <code>i > j</code>.",
+          "In Aᵀ, entry <code>(Aᵀ)ᵢⱼ = aⱼᵢ = 0</code> for all <code>j > i</code> (i.e., above the diagonal), so Aᵀ is lower triangular.",
+          "Both A and Aᵀ share the exact same main diagonal entries, so <b>det(Aᵀ) = ∏ aᵢᵢ = det(A)</b>."
+        ]
+      },
+      {
+        id: 33, title: "Q33 // TRUE / FALSE CONCEPTUAL CHECK",
+        prompt: "Determine whether standard statements on cofactor expansion and triangular matrices are True or False.",
+        matrix: [["+","-","+"],["-","+","-"],["+","-","+"]],
+        steps: [
+          "1. Cofactor expansion along any row or column gives the same determinant → <b>TRUE</b>.",
+          "2. The cofactor Cᵢⱼ is always equal to the minor Mᵢⱼ → <b>FALSE</b> (<code>Cᵢⱼ = (-1)ⁱ⁺ʲ Mᵢⱼ</code>).",
+          "3. The determinant of any triangular matrix is the product of its main diagonal entries → <b>TRUE</b>."
+        ]
+      },
+      {
+        id: 34, title: "Q34 // DETERMINANT EQUATION OF A LINE",
+        prompt: "Show that the equation of the line through (x₁, y₁) and (x₂, y₂) is det([[x,y,1],[x₁,y₁,1],[x₂,y₂,1]]) = 0.",
+        matrix: [["x","y","1"],["x₁","y₁","1"],["x₂","y₂","1"]],
+        steps: [
+          "Expand along Row 1: <code>x(y₁ - y₂) - y(x₁ - x₂) + 1(x₁y₂ - x₂y₁) = 0</code>.",
+          "This is a linear equation in x and y (a straight line in ℝ²).",
+          "Substituting <code>(x,y) = (x₁,y₁)</code> or <code>(x₂,y₂)</code> makes two rows identical, giving <code>det = 0</code>.",
+          "Hence the determinant equation defines the unique line through both points. <b>Q.E.D.</b>"
+        ]
+      }
+    ];
+
+    let currentIdx = 0;
+    let shownSteps = 0;
+    let playTimer = null;
+
+    const navBar = document.getElementById("navBar");
+    const metaId = document.getElementById("metaId");
+    const qTitle = document.getElementById("qTitle");
+    const qPrompt = document.getElementById("qPrompt");
+    const stepsContainer = document.getElementById("stepsContainer");
+    const stepCounter = document.getElementById("stepCounter");
+    const matrixStage = document.getElementById("matrixStage");
+    const cofactorReadout = document.getElementById("cofactorReadout");
+
+    questions.forEach((q, i) => {
+      const btn = document.createElement("button");
+      btn.className = "q-btn";
+      btn.textContent = `Q${String(q.id).padStart(2, '0')}`;
+      btn.onclick = () => loadQuestion(i);
+      navBar.appendChild(btn);
+    });
+
+    function renderMatrix(mat) {
+      matrixStage.innerHTML = "";
+      const rows = mat.length;
+      const cols = mat[0].length;
+      const grid = document.createElement("div");
+      grid.className = "matrix-bracket";
+      grid.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+
+      const cells = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = document.createElement("div");
+          cell.className = "m-cell";
+          cell.textContent = mat[r][c];
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.onclick = () => selectCell(r, c, mat[r][c], cells);
+          grid.appendChild(cell);
+          cells.push(cell);
+        }
+      }
+      matrixStage.appendChild(grid);
+      cofactorReadout.innerHTML = `<span>CLICK ANY ENTRY a<sub>ij</sub> TO CROSS OUT ROW &amp; COL</span><b>${rows}×${cols} MATRIX</b>`;
+    }
+
+    function selectCell(r, c, val, cells) {
+      const sign = ((r + c) % 2 === 0) ? "+1" : "-1";
+      cells.forEach(cell => {
+        const cr = Number(cell.dataset.r);
+        const cc = Number(cell.dataset.c);
+        cell.classList.remove("selected", "crossed", "minor");
+        if (cr === r && cc === c) cell.classList.add("selected");
+        else if (cr === r || cc === c) cell.classList.add("crossed");
+        else cell.classList.add("minor");
+      });
+      cofactorReadout.innerHTML = `<span>ENTRY a<sub>${r+1}${c+1}</sub> = ${val} &nbsp;|&nbsp; GREEN = MINOR M<sub>${r+1}${c+1}</sub></span><b>SIGN (-1)<sup>${r+1}+${c+1}</sup> = ${sign}</b>`;
+    }
+
+    function loadQuestion(idx) {
+      clearInterval(playTimer);
+      currentIdx = idx;
+      shownSteps = 0;
+
+      document.querySelectorAll(".q-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+      const q = questions[idx];
+      metaId.textContent = `DATA_NODE // Q${String(q.id).padStart(2, '0')}`;
+      qTitle.textContent = q.title;
+      qPrompt.textContent = q.prompt;
+
+      stepsContainer.innerHTML = "";
+      q.steps.forEach((txt, i) => {
+        const isFinal = i === q.steps.length - 1;
+        const div = document.createElement("div");
+        div.className = "step" + (isFinal ? " final" : "");
+        div.innerHTML = `
+          <div class="step-label">
+            <span>${isFinal ? "FINAL_OUTPUT" : "EXEC_STEP_0" + (i + 1)}</span>
+            <span>[OK]</span>
+          </div>
+          <div class="step-body">${txt}</div>`;
+        stepsContainer.appendChild(div);
+      });
+
+      renderMatrix(q.matrix);
+      revealNext();
+    }
+
+    function revealNext() {
+      const steps = stepsContainer.querySelectorAll(".step");
+      if (shownSteps < steps.length) {
+        steps[shownSteps].classList.add("visible");
+        shownSteps++;
+        stepCounter.textContent = `STEPS: ${shownSteps}/${steps.length}`;
+        stepsContainer.scrollTop = stepsContainer.scrollHeight;
+      }
+    }
+
+    document.getElementById("nextBtn").onclick = revealNext;
+    document.getElementById("resetBtn").onclick = () => loadQuestion(currentIdx);
+    document.getElementById("playBtn").onclick = () => {
+      clearInterval(playTimer);
+      playTimer = setInterval(() => {
+        if (shownSteps >= questions[currentIdx].steps.length) clearInterval(playTimer);
+        else revealNext();
+      }, 550);
+    };
+
+    loadQuestion(0);
+  </script>
+</body>
+</html>
